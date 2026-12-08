@@ -1,0 +1,37 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: dns-mysql
+    restart: always                      # restarts automatically after reboot / crash
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-dnsroot123}
+      MYSQL_DATABASE: dns_simulator
+    command: --default-time-zone=+05:30
+    ports:
+      - "${MYSQL_HOST_PORT:-3307}:3306"
+    volumes:
+      - dns_data:/var/lib/mysql          # data survives restarts
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-dnsroot123}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    container_name: dns-app
+    restart: always                      # <- keeps the program running 24 hours
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DNS_DB_URL: jdbc:mysql://db:3306/dns_simulator?useSSL=false&allowPublicKeyRetrieval=true
+      DNS_DB_USER: root
+      DNS_DB_PASS: ${MYSQL_ROOT_PASSWORD:-dnsroot123}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}     # set to https://YOURNAME.github.io to lock it down
+    ports:
+      - "8080:8080"
+
+volumes:
+  dns_data:
