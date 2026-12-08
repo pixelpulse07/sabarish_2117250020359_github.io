@@ -57,6 +57,7 @@ Only an ESP32 board is used (no Arduino board, no Raspberry Pi).
 3. Type `www.google.com` again within 60 s: **Green LED** lights (`CACHE HIT`).
 4. Type `abc.xyz`: **Red LED** lights + **Buzzer** beeps 3 times (`NOT FOUND`).
 5. Type `log`: OLED cycles through the last 5 entries in the query log.
+6. Type `stats` or `clear`: view server stats or clear the 60 s cache from Serial Monitor.
 
 ## Troubleshooting
 - OLED blank: check `SDA=21`, `SCL=22`, `3V3`, `GND`, or change `0x3C` to `0x3D` in `dns_client.ino`.

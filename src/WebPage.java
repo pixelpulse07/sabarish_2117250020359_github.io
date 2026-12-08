@@ -222,6 +222,8 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:20px}
 <script>
 var lastDomain = "";
 var lastResult = "";
+var lastLogId = null;
+var lastLocalLookupAt = 0;
 var current = "tree";
 var treeMode = "visual";
 var zoomLevel = 1;
@@ -242,34 +244,39 @@ function api(path, post, body){
 
 function quick(d){ $("dom").value = d; lookup(); }
 
+function renderResult(domain, result, ip, detail){
+  lastDomain = domain;
+  lastResult = result;
+  var c = "", t = "", cl = "", tl = "", ans = "";
+  if(result === "CACHE_HIT"){
+    c = "hit"; cl = "Found in cache"; t = "skip"; tl = "Skipped (cached)";
+    ans = '<code>' + esc(ip) + '</code>';
+  } else if(result === "TREE_HIT"){
+    c = "miss"; cl = "Not in cache"; t = "hit"; tl = "Found in tree (cached 60s)";
+    ans = '<code>' + esc(ip) + '</code>';
+  } else {
+    c = "miss"; cl = "Not in cache"; t = "miss"; tl = "Not in tree";
+    ans = '<span class="err">Domain not found (NXDOMAIN)</span>';
+  }
+  $("result").innerHTML =
+    '<div class="path">' +
+      '<div class="step ' + c + '"><b>1. Cache</b><small>' + cl + '</small></div>' +
+      '<div class="arrow">&rarr;</div>' +
+      '<div class="step ' + t + '"><b>2. Domain Tree</b><small>' + tl + '</small></div>' +
+      '<div class="arrow">&rarr;</div>' +
+      '<div class="step ' + (result === "NOT_FOUND" ? "miss" : "hit") + '"><b>3. Result</b><small>' + esc(detail) + '</small></div>' +
+    '</div>' +
+    '<div class="answer"><span>' + esc(domain) + ' &rarr;</span> ' + ans +
+    ' <span class="badge ' + result + '">' + result.replace("_", " ") + '</span></div>';
+}
+
 function lookup(){
   var d = $("dom").value.trim();
   if(!d){ return; }
   api("/api/lookup?domain=" + encodeURIComponent(d)).then(function(r){
     if(r.error){ $("result").innerHTML = '<div class="msg err">' + esc(r.error) + '</div>'; return; }
-    lastDomain = r.domain;
-    lastResult = r.result;
-    var c = "", t = "", cl = "", tl = "", ans = "";
-    if(r.result === "CACHE_HIT"){
-      c = "hit"; cl = "Found in cache"; t = "skip"; tl = "Skipped (cached)";
-      ans = '<code>' + esc(r.ip) + '</code>';
-    } else if(r.result === "TREE_HIT"){
-      c = "miss"; cl = "Not in cache"; t = "hit"; tl = "Found in tree (cached 60s)";
-      ans = '<code>' + esc(r.ip) + '</code>';
-    } else {
-      c = "miss"; cl = "Not in cache"; t = "miss"; tl = "Not in tree";
-      ans = '<span class="err">Domain not found (NXDOMAIN)</span>';
-    }
-    $("result").innerHTML =
-      '<div class="path">' +
-        '<div class="step ' + c + '"><b>1. Cache</b><small>' + cl + '</small></div>' +
-        '<div class="arrow">&rarr;</div>' +
-        '<div class="step ' + t + '"><b>2. Domain Tree</b><small>' + tl + '</small></div>' +
-        '<div class="arrow">&rarr;</div>' +
-        '<div class="step ' + (r.result === "NOT_FOUND" ? "miss" : "hit") + '"><b>3. Result</b><small>' + esc(r.ms) + ' ms</small></div>' +
-      '</div>' +
-      '<div class="answer"><span>' + esc(r.domain) + ' &rarr;</span> ' + ans +
-      ' <span class="badge ' + r.result + '">' + r.result.replace("_", " ") + '</span></div>';
+    lastLocalLookupAt = Date.now();
+    renderResult(r.domain, r.result, r.ip, r.ms + " ms");
     refresh(true);
   });
 }
@@ -576,7 +583,25 @@ function refresh(animate){
   else if(current === "stats"){ loadStats(); }
 }
 
+function syncLive(){
+  api("/api/log?limit=1").then(function(rows){
+    if(!rows || !rows.length){ if(lastLogId === null) lastLogId = 0; return; }
+    var top = rows[0];
+    if(lastLogId === null){ lastLogId = top.id; return; }
+    if(top.id !== lastLogId){
+      var isLocalEcho = (top.domain === lastDomain && (Date.now() - lastLocalLookupAt) < 4000);
+      lastLogId = top.id;
+      if(!isLocalEcho){
+        renderResult(top.domain, top.result, top.ip, "Live client · " + top.time);
+        refresh(true);
+      }
+    }
+  }).catch(function(){});
+}
+
 refresh(false);
+syncLive();
+setInterval(syncLive, 2500);
 setInterval(function(){ if(current === "cache" || current === "stats"){ refresh(false); } }, 5000);
 </script>
 </body>

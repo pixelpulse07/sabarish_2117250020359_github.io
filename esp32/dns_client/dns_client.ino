@@ -18,6 +18,8 @@
     - Type any domain (e.g. www.google.com) and press Enter
     - Type "next" (or "demo") and press Enter to cycle preset domains
     - Type "log" and press Enter to cycle the last 5 query-log entries
+    - Type "stats" and press Enter to view hit/miss/record counts
+    - Type "clear" and press Enter to clear the 60s server cache
 
   Libraries (Arduino IDE -> Library Manager):
     Adafruit SSD1306, Adafruit GFX Library, ArduinoJson (version 7.x)
@@ -130,6 +132,8 @@ bool httpGet(const String& path, String& body, int& code) {
 
 // ---------------------------------------------------------------- features
 void showLog();
+void showStats();
+void clearRemoteCache();
 
 void lookup(String domain) {
   domain.trim();
@@ -137,6 +141,14 @@ void lookup(String domain) {
   if (domain.length() == 0) return;
   if (domain == "log") {
     showLog();
+    return;
+  }
+  if (domain == "stats") {
+    showStats();
+    return;
+  }
+  if (domain == "clear") {
+    clearRemoteCache();
     return;
   }
   if (domain == "next" || domain == "demo") {
@@ -222,6 +234,42 @@ void showLog() {
   logIdx++;
 }
 
+void showStats() {
+  String body;
+  int code = 0;
+  if (!httpGet("/api/stats", body, code)) {
+    show("Server unreachable", SERVER);
+    beep(2);
+    return;
+  }
+  JsonDocument doc;
+  if (deserializeJson(doc, body)) {
+    show("Bad reply from server");
+    return;
+  }
+  int cacheHit = doc["CACHE_HIT"] | 0;
+  int treeHit = doc["TREE_HIT"] | 0;
+  int miss = doc["NOT_FOUND"] | 0;
+  int records = doc["records"] | 0;
+  leds(false, false);
+  show("SERVER STATS",
+       "Cache:" + String(cacheHit) + " Tree:" + String(treeHit),
+       "Not found:" + String(miss),
+       "Records:" + String(records));
+}
+
+void clearRemoteCache() {
+  String body;
+  int code = 0;
+  if (!httpGet("/api/clear-cache", body, code)) {
+    show("Server unreachable", SERVER);
+    beep(2);
+    return;
+  }
+  leds(false, false);
+  show("Server cache cleared", "Next lookup will hit", "Domain Tree");
+}
+
 // ---------------------------------------------------------------- Arduino entry points
 void setup() {
   Serial.begin(115200);
@@ -240,7 +288,7 @@ void setup() {
   leds(false, false);
 
   connectWifi();
-  Serial.println("Commands (115200 baud): type a domain, 'next' (preset), or 'log' + Enter.");
+  Serial.println("Commands (115200 baud): <domain>, 'next', 'log', 'stats', or 'clear' + Enter.");
 }
 
 void loop() {
