@@ -25,9 +25,6 @@ header{padding:26px 20px 10px;text-align:center}
 h1{margin:0;font-size:30px;letter-spacing:-.2px;font-weight:800}
 h1 span{background:linear-gradient(90deg,#38bdf8,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:var(--mut);margin-top:6px;font-size:14px}
-.mode{display:inline-block;margin-top:10px;padding:4px 12px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid var(--line);color:var(--mut)}
-.mode.live{color:var(--ok);border-color:var(--ok);background:rgba(34,197,94,.12)}
-.mode.demo{color:var(--warn);border-color:var(--warn);background:rgba(245,158,11,.10)}
 main{max-width:1080px;margin:0 auto;padding:14px 16px 64px}
 .card{
   background:var(--card);
@@ -168,7 +165,6 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:20px}
 <header>
   <h1>DNS <span>Lookup</span> Simulator</h1>
   <div class="sub">Hierarchical Domain Tree &middot; 60s TTL Cache &middot; Java + JDBC + MySQL</div>
-  <div id="mode" class="mode">checking server...</div>
 </header>
 <main>
 
@@ -320,9 +316,6 @@ function api(path, post, body){
 
 function setMode(m){
   MODE = m;
-  var el = document.getElementById("mode");
-  if(m === "live"){ el.className = "mode live"; el.textContent = "LIVE: Docker server (Java + MySQL)"; }
-  else { el.className = "mode demo"; el.textContent = "DEMO: running inside your browser (data saved in this browser)"; }
 }
 
 function detectMode(){
